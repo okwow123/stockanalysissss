@@ -9,6 +9,8 @@ import {
 } from '@/components/ui/card';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { TechnicalChart } from '@/components/TechnicalChart';
+import { TenBaggerPanel } from '@/components/TenBaggerPanel';
+import { MastersAnalysisSection } from '@/components/MastersAnalysis';
 import { formatDate } from '@/lib/utils';
 import type { Locale, StockAnalysisRow } from '@/types/stock';
 
@@ -65,10 +67,18 @@ export function ReportCard({ row, locale }: ReportCardProps) {
         </CardHeader>
       </Card>
 
+      {/* 10 Legendary Investors — the headline feature */}
+      {r.masters_analysis && r.masters_analysis.checks?.length > 0 && (
+        <MastersAnalysisSection analysis={r.masters_analysis} />
+      )}
+
+      {/* 10× Stock Principles Check */}
+      {r.ten_bagger && <TenBaggerPanel analysis={r.ten_bagger} />}
+
       {/* Summary */}
       <Section title={t('report.summary')}>{r.summary}</Section>
 
-      {/* Technical analysis — only if we have price data */}
+      {/* Technical analysis */}
       {row.technical_data ? (
         <TechnicalChart
           snapshot={row.technical_data}

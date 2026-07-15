@@ -14,7 +14,7 @@
   },
   "home": {
     "heroTitle": "Which stock should we analyze?",
-    "heroSubtitle": "Enter a ticker, English name, or Korean name — our AI will generate a professional-grade investment report with technical chart included.",
+    "heroSubtitle": "Filter for genuine 10x return candidates using your investment principles. Ticker, English, or Korean name — all supported.",
     "recentTitle": "Recent analyses",
     "noRecent": "No analyses yet. Start your first one above.",
     "viewReport": "View report"

@@ -3,19 +3,24 @@ import { findAnalysis, insertAnalysis } from '@/lib/supabase';
 import { generateStockReport, MiniMaxError } from '@/lib/MiniMax';
 import { resolveToSymbol } from '@/lib/stock-search';
 import { fetchTechnicalSnapshot, TechnicalDataError } from '@/lib/technical-data';
-import { normalizeSymbol } from '@/lib/utils';
+import { fetchFundamentals, enrichWithReturns, FinancialDataError, type FinancialContext } from '@/lib/financial-data';
+import { computeAllMasters } from '@/lib/masters';
+import {
+  getMissingFields,
+  estimateMissingFinancials,
+  mergeWithEstimates,
+  LLMEstimateError,
+} from '@/lib/llm-estimates';
+import type { FinancialSources } from '@/lib/data-sources';
 import type { AnalyzeRequestBody, AnalyzeResponse, Locale, StockAnalysisRow, TechnicalSnapshot } from '@/types/stock';
+import type { MasterResult } from '@/lib/masters';
 
-// Ensure this route runs on the Node.js runtime (not Edge) so fetch + env vars work
 export const runtime = 'nodejs';
-// Never cache — analysis is request-time
 export const dynamic = 'force-dynamic';
 
 const SYMBOL_RE = /^[A-Z0-9]{1,20}$/;
 const SUPPORTED_LANGS: Locale[] = ['ko', 'en'];
 
-// Simple in-process mutex: prevent the same (symbol, language) pair from
-// triggering duplicate LLM calls when two users hit the button at the same time.
 const inflight = new Set<string>();
 const inflightKey = (s: string, l: string) => `${s}::${l}`;
 
@@ -46,7 +51,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // 1) Resolve free-text input (Korean name, English name, or ticker) → canonical ticker
   const resolved = resolveToSymbol(rawInput);
   const symbol = resolved.ticker;
   if (!resolved.matched || !SYMBOL_RE.test(symbol)) {
@@ -56,7 +60,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // 2) Cache hit?
+  // Cache hit?
   try {
     const cached = await findAnalysis(symbol, language);
     if (cached) {
@@ -65,14 +69,14 @@ export async function POST(req: Request) {
         fromCache: true,
         data: cached,
         technicalDataUnavailable: cached.technical_data == null,
+        financialDataUnavailable: !cached.ai_report?.masters_analysis?.checks?.length,
       });
     }
   } catch (err) {
     console.error('[analyze] DB read failed:', err);
-    // Fall through and try the LLM anyway — DB outage shouldn't block analysis
   }
 
-  // 3) Deduplicate concurrent requests for the same key
+  // Deduplicate
   const key = inflightKey(symbol, language);
   if (inflight.has(key)) {
     return NextResponse.json<AnalyzeResponse>(
@@ -83,7 +87,7 @@ export async function POST(req: Request) {
   inflight.add(key);
 
   try {
-    // 4) Fetch technical snapshot (best-effort — don't fail the whole request if it fails)
+    // 1) Technical snapshot
     let technicalData: TechnicalSnapshot | null = null;
     let technicalDataUnavailable = false;
     try {
@@ -101,12 +105,81 @@ export async function POST(req: Request) {
       }
     }
 
-    // 5) Call MiniMax
+    // 2) Financial fundamentals (Finnhub)
+    let liveFinancialCtx: FinancialContext | null = null;
+    let financialDataUnavailable = false;
+    let hadFinnhubKey = false;
+    try {
+      hadFinnhubKey = Boolean(process.env.FINNHUB_API_KEY);
+      liveFinancialCtx = await fetchFundamentals(symbol);
+      liveFinancialCtx.displayName = resolved.displayName;
+      if (technicalData) {
+        liveFinancialCtx = enrichWithReturns(liveFinancialCtx, technicalData.prices);
+      }
+    } catch (err) {
+      financialDataUnavailable = true;
+      if (err instanceof FinancialDataError) {
+        console.warn('[analyze] financial data fetch failed:', err.message);
+      } else {
+        console.error('[analyze] unexpected financial data error:', err);
+      }
+    }
+
+    // 3) LLM estimates for any null fields
+    const sources: FinancialSources = {};
+    let financialCtx: FinancialContext | null = liveFinancialCtx;
+    if (liveFinancialCtx) {
+      const { ESTIMATABLE_FIELDS } = await import('@/lib/llm-estimates');
+      // Tag every numeric field we actually have as 'live'
+      for (const f of ESTIMATABLE_FIELDS) {
+        const v = liveFinancialCtx[f.key];
+        if (typeof v === 'number' && v != null && Number.isFinite(v)) {
+          sources[f.key as string] = 'live';
+        }
+      }
+      // Volatility and 1Y return come from Yahoo (always 'live' if present)
+      sources['volatility'] = liveFinancialCtx.volatility != null ? 'live' : 'unavailable';
+      sources['oneYearReturn'] = liveFinancialCtx.oneYearReturn != null ? 'live' : 'unavailable';
+
+      // Try to fill the gaps with an LLM estimate
+      const missing = getMissingFields(liveFinancialCtx);
+      if (missing.length > 0) {
+        try {
+          const { estimates, fieldsFilled } = await estimateMissingFinancials(
+            liveFinancialCtx,
+            missing,
+          );
+          if (Object.keys(estimates).length > 0) {
+            const merged = mergeWithEstimates(liveFinancialCtx, estimates);
+            financialCtx = merged.merged;
+            for (const k of Object.keys(estimates)) {
+              sources[k] = 'estimated';
+            }
+            console.log(`[analyze] LLM filled ${fieldsFilled}/${missing.length} missing fields`);
+          }
+        } catch (err) {
+          if (err instanceof LLMEstimateError) {
+            console.warn('[analyze] LLM estimate failed:', err.message);
+          } else {
+            console.error('[analyze] unexpected LLM estimate error:', err);
+          }
+        }
+      }
+    }
+
+    // 4) Compute the 10 masters (pass sources along for the UI to display)
+    const masterResults: MasterResult[] = financialCtx
+      ? computeAllMasters(financialCtx, sources)
+      : [];
+
+    // 5) LLM analysis
     const report = await generateStockReport({
       symbol,
       language,
       companyDisplayName: resolved.displayName,
       technicalData,
+      financialData: financialCtx,
+      masters: masterResults,
     });
 
     // 6) Persist
@@ -131,6 +204,7 @@ export async function POST(req: Request) {
       fromCache: false,
       data: saved,
       technicalDataUnavailable,
+      financialDataUnavailable,
     });
   } catch (err) {
     if (err instanceof MiniMaxError) {

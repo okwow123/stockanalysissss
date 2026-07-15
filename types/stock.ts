@@ -7,38 +7,110 @@ export type InvestmentOpinion =
   | 'sell'
   | 'strong_sell';
 
+export type Judge = 'pass' | 'partial' | 'fail';
+
 export interface AIReport {
   summary: string;
   business_analysis: string;
   financial_analysis: string;
-  technical_analysis: string; // NEW — LLM-written commentary on the price data
+  technical_analysis: string;
   growth_factor: string;
   risk_factor: string;
-  investment_score: number; // 0-100
-  investment_opinion: InvestmentOpinion | string; // Allow free-form from LLM
+  investment_score: number;
+  investment_opinion: InvestmentOpinion | string;
+  ten_bagger: TenBaggerAnalysis;
+  /** 10 legendary investors' check. Stored as a snapshot in the AI report. */
+  masters_analysis: MastersAnalysis;
 }
 
-/** One bar of the price + MA series shown in the chart. */
+/** ────────────────────────────────────────────────────────────
+ *  10-bagger principles
+ *  ──────────────────────────────────────────────────────────── */
+
+export type TenBaggerPrincipleId =
+  | 'platform_business'
+  | 'industry_disruption'
+  | 'revenue_growth'
+  | 'good_business_pattern'
+  | 'long_term_holdable'
+  | 'contrarian_opportunity';
+
+export interface TenBaggerCheck {
+  id: TenBaggerPrincipleId;
+  label: string;
+  passed: boolean;
+  partial: boolean;
+  comment: string;
+}
+
+export interface TenBaggerAnalysis {
+  checks: TenBaggerCheck[];
+  ten_bagger_score: number;
+  overall_comment: string;
+  is_potential: boolean;
+}
+
+/** ────────────────────────────────────────────────────────────
+ *  10 master investors
+ *  ──────────────────────────────────────────────────────────── */
+
+export interface MasterCheck {
+  id: string;
+  name: string;
+  nameLocal: string;
+  born: number;
+  died?: number;
+  nationality: string;
+  photoUrl: string;
+  bio: string;
+  philosophy: string;
+  formulaLabel: string;
+  formulaExpression: string;
+  formulaResult: number | string;
+  formulaDisplay: string;
+  /** Display-friendly input values. */
+  inputsUsed: Record<string, string | number | null>;
+  /** Data source per input (live / estimated / fixed / unavailable). */
+  inputsSource: Record<string, 'live' | 'estimated' | 'fixed' | 'unavailable'>;
+  /** Overall confidence in the result (ratio 0..1 + label). */
+  confidence: { ratio: number; label: 'high' | 'mixed' | 'low' };
+  judge: Judge;
+  score: number;
+  comment: string;
+}
+
+export interface MastersAnalysis {
+  checks: MasterCheck[];
+  /** Average of all 10 master scores, 0-100. */
+  masters_score: number;
+  /** Number of masters who said "pass" (score >= 75). */
+  pass_count: number;
+  /** Number of masters who said "partial" (45 <= score < 75). */
+  partial_count: number;
+  /** Number of masters who said "fail" (score < 45). */
+  fail_count: number;
+  overall_comment: string;
+}
+
+/** ────────────────────────────────────────────────────────────
+ *  Technical / price snapshot
+ *  ──────────────────────────────────────────────────────────── */
+
 export interface PricePoint {
-  date: string; // YYYY-MM-DD
+  date: string;
   close: number | null;
   ma5: number | null;
   ma20: number | null;
   ma100: number | null;
 }
 
-/**
- * Computed technical snapshot stored alongside the LLM report. Frozen at
- * the moment of analysis, so reopening the report weeks later still shows
- * the technical picture as it was on analysis day.
- */
 export interface TechnicalSnapshot {
   symbol: string;
   yahooSymbol: string;
   displayName: string;
   market: string;
   currency: string;
-  asOf: string; // ISO timestamp
+  asOf: string;
   currentPrice: number | null;
   prices: PricePoint[];
   goldenCrossShort: boolean;
@@ -54,9 +126,9 @@ export interface StockAnalysisRow {
   company_name: string;
   language: Locale;
   ai_report: AIReport;
-  technical_data: TechnicalSnapshot | null; // NEW — null if the fetch failed
+  technical_data: TechnicalSnapshot | null;
   investment_score: number;
-  created_at: string; // ISO timestamp
+  created_at: string;
 }
 
 export interface AnalyzeRequestBody {
@@ -69,6 +141,6 @@ export interface AnalyzeResponse {
   fromCache: boolean;
   data?: StockAnalysisRow;
   error?: string;
-  /** True if the technical data fetch failed and the report was generated without it. */
   technicalDataUnavailable?: boolean;
+  financialDataUnavailable?: boolean;
 }
