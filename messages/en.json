@@ -1,0 +1,46 @@
+{
+  "common": {
+    "appName": "AI Stock Analyst",
+    "tagline": "AI-powered equity research, on demand",
+    "analyze": "Analyze with AI",
+    "analyzing": "Analyzing...",
+    "loading": "Please wait",
+    "placeholder": "Ticker or company name (e.g. NVDA, Apple, Samsung)",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "back": "Back",
+    "home": "Home",
+    "disclaimer": "This report is for informational purposes only and is not investment advice. You are responsible for your own investment decisions."
+  },
+  "home": {
+    "heroTitle": "Which stock should we analyze?",
+    "heroSubtitle": "Enter a ticker, English name, or Korean name — our AI will generate a professional-grade investment report with technical chart included.",
+    "recentTitle": "Recent analyses",
+    "noRecent": "No analyses yet. Start your first one above.",
+    "viewReport": "View report"
+  },
+  "report": {
+    "title": "{company} AI Investment Report",
+    "scoreLabel": "Investment Score",
+    "outOf": " / 100",
+    "summary": "Summary",
+    "business": "Business Analysis",
+    "financial": "Financial Analysis",
+    "technical": "Technical Analysis",
+    "growth": "Growth Factors",
+    "risk": "Risk Factors",
+    "opinion": "Investment Opinion",
+    "cached": "Cached report",
+    "fresh": "Freshly generated report",
+    "generatedAt": "Generated at",
+    "symbol": "Symbol"
+  },
+  "errors": {
+    "emptySymbol": "Please enter a ticker symbol",
+    "invalidSymbol": "Please enter a valid ticker (1-20 alphanumeric characters)",
+    "symbolNotFound": "Symbol not found. Try a different ticker or company name.",
+    "rateLimited": "Too many requests. Please try again in a moment.",
+    "aiFailed": "AI analysis failed. Please try again in a moment.",
+    "serverError": "A server error occurred"
+  }
+}

@@ -1,0 +1,71 @@
+/**
+ * Lightweight symbol → company name resolver.
+ * Covers the most commonly requested tickers. Fallback: return the symbol as-is
+ * (the LLM can usually infer the company from context).
+ */
+const SYMBOL_TO_COMPANY: Record<string, string> = {
+  AAPL: 'Apple Inc.',
+  MSFT: 'Microsoft Corporation',
+  GOOGL: 'Alphabet Inc.',
+  GOOG: 'Alphabet Inc.',
+  AMZN: 'Amazon.com, Inc.',
+  META: 'Meta Platforms, Inc.',
+  TSLA: 'Tesla, Inc.',
+  NVDA: 'NVIDIA Corporation',
+  AMD: 'Advanced Micro Devices, Inc.',
+  INTC: 'Intel Corporation',
+  NFLX: 'Netflix, Inc.',
+  DIS: 'The Walt Disney Company',
+  JPM: 'JPMorgan Chase & Co.',
+  BAC: 'Bank of America Corporation',
+  WFC: 'Wells Fargo & Company',
+  V: 'Visa Inc.',
+  MA: 'Mastercard Incorporated',
+  JNJ: 'Johnson & Johnson',
+  PFE: 'Pfizer Inc.',
+  KO: 'The Coca-Cola Company',
+  PEP: 'PepsiCo, Inc.',
+  WMT: 'Walmart Inc.',
+  COST: 'Costco Wholesale Corporation',
+  HD: 'The Home Depot, Inc.',
+  MCD: "McDonald's Corporation",
+  NKE: 'NIKE, Inc.',
+  SBUX: 'Starbucks Corporation',
+  BA: 'The Boeing Company',
+  CAT: 'Caterpillar Inc.',
+  F: 'Ford Motor Company',
+  GM: 'General Motors Company',
+  TSM: 'Taiwan Semiconductor Manufacturing Company',
+  BABA: 'Alibaba Group Holding Limited',
+  TCEHY: 'Tencent Holdings Limited',
+  SONY: 'Sony Group Corporation',
+  UBER: 'Uber Technologies, Inc.',
+  ABNB: 'Airbnb, Inc.',
+  SHOP: 'Shopify Inc.',
+  SQ: 'Block, Inc.',
+  PYPL: 'PayPal Holdings, Inc.',
+  COIN: 'Coinbase Global, Inc.',
+  PLTR: 'Palantir Technologies Inc.',
+  CRM: 'Salesforce, Inc.',
+  ORCL: 'Oracle Corporation',
+  IBM: 'International Business Machines Corporation',
+  CSCO: 'Cisco Systems, Inc.',
+  ADBE: 'Adobe Inc.',
+  SAP: 'SAP SE',
+  // KRX tickers (Korean market)
+  '005930': 'Samsung Electronics Co., Ltd.',
+  '000660': 'SK hynix Inc.',
+  '035420': 'NAVER Corporation',
+  '035720': 'Kakao Corp.',
+  '051910': 'LG Chem, Ltd.',
+  '005380': 'Hyundai Motor Company',
+  '005490': 'POSCO Holdings Inc.',
+  '006400': 'Samsung SDI Co., Ltd.',
+  '028260': 'Samsung C&T Corporation',
+  '068270': 'Celltrion, Inc.',
+};
+
+export function getCompanyName(symbol: string): string {
+  const upper = symbol.trim().toUpperCase();
+  return SYMBOL_TO_COMPANY[upper] ?? upper;
+}
